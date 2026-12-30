@@ -1,246 +1,331 @@
-# Next2D Player - イベントシステム
+# イベントシステム
 
-Next2D Playerは、W3C DOMイベントモデルと同様の3フェーズイベントフロー機構を採用しています。
+Next2D Playerは、W3C DOMイベントモデルと同様の3フェーズイベントフローを採用しています。
 
----
-
-# EventDispatcher
+## EventDispatcher
 
 すべてのイベント発行可能なオブジェクトの基底クラスです。
 
-## addEventListener(type, listener, useCapture, priority)
+### addEventListener(type, listener, useCapture, priority)
 
-イベントリスナーを登録します。
+イベントリスナーを登録します。`useCapture` のデフォルトは `false`、`priority` は `0` です。優先度の高いリスナーから実行されます。
 
 ```typescript
+const { Sprite, Shape, stage } = next2d.display;
 const { PointerEvent } = next2d.events;
 
-displayObject.addEventListener(PointerEvent.POINTER_DOWN, (event) => {
-    console.log("ポインターが押されました");
-});
+const button = new Sprite();
+const shape = new Shape();
+shape.graphics.beginFill(0x3498db).drawRect(0, 0, 120, 48).endFill();
+button.addChild(shape);
+stage.addChild(button);
 
-// キャプチャフェーズで受け取る
-displayObject.addEventListener(PointerEvent.POINTER_DOWN, handler, true);
+stage.addEventListener(PointerEvent.POINTER_DOWN, () => {
+    console.log("キャプチャ");
+}, true);
 
-// 優先度を指定
-displayObject.addEventListener(PointerEvent.POINTER_DOWN, handler, false, 10);
+button.addEventListener(PointerEvent.POINTER_DOWN, () => {
+    console.log("ボタンが押されました");
+}, false, 10);
 ```
 
-## removeEventListener(type, listener, useCapture)
+### removeEventListener(type, listener, useCapture)
+
+登録時と同じ関数と `useCapture` を指定してリスナーを削除します。
 
 ```typescript
-displayObject.removeEventListener(PointerEvent.POINTER_DOWN, handler);
+const { stage } = next2d.display;
+const { PointerEvent } = next2d.events;
+
+const handler = () => console.log("押下");
+stage.addEventListener(PointerEvent.POINTER_DOWN, handler);
+stage.removeEventListener(PointerEvent.POINTER_DOWN, handler);
 ```
 
-## removeAllEventListener(type, useCapture)
+### removeAllEventListener(type, useCapture)
+
+タイプと `useCapture` が一致するリスナーをすべて削除します。第2引数を省略すると、キャプチャ用のリスナーは残ります。
 
 ```typescript
-displayObject.removeAllEventListener(PointerEvent.POINTER_DOWN);
+const { Sprite } = next2d.display;
+const { PointerEvent } = next2d.events;
+
+const button = new Sprite();
+button.addEventListener(PointerEvent.POINTER_DOWN, () => console.log("押下"));
+button.removeAllEventListener(PointerEvent.POINTER_DOWN);
 ```
 
-## hasEventListener(type) / willTrigger(type)
+### hasEventListener(type)
+
+指定タイプのリスナーが登録されているか確認します。
 
 ```typescript
-if (displayObject.hasEventListener(PointerEvent.POINTER_DOWN)) { /* ... */ }
-if (displayObject.willTrigger(PointerEvent.POINTER_DOWN)) { /* ... */ }
+const { Sprite } = next2d.display;
+const { PointerEvent } = next2d.events;
+
+const button = new Sprite();
+button.addEventListener(PointerEvent.POINTER_DOWN, () => console.log("押下"));
+if (button.hasEventListener(PointerEvent.POINTER_DOWN)) {
+    console.log("ポインターダウンリスナーが登録されています");
+}
 ```
 
-## dispatchEvent(event)
+### willTrigger(type)
+
+このオブジェクトまたは祖先がイベントタイプのリスナーを持つか確認します。
 
 ```typescript
-const { Event } = next2d.events;
-const event = new Event("customEvent");
-displayObject.dispatchEvent(event);
+const { Sprite } = next2d.display;
+const { PointerEvent } = next2d.events;
+
+const container = new Sprite();
+const button = new Sprite();
+container.addChild(button);
+container.addEventListener(PointerEvent.POINTER_DOWN, () => console.log("押下"));
+if (button.willTrigger(PointerEvent.POINTER_DOWN)) {
+    console.log("このオブジェクトまたは祖先にリスナーがあります");
+}
 ```
 
----
+### dispatchEvent(event)
 
-# Event クラス
+イベントを同期的に発行し、結果を `boolean` で返します。対象のリスナーがない場合やリスナーで例外が発生した場合は `false` になります。
 
-## プロパティ
+```typescript
+const { Event, EventDispatcher } = next2d.events;
+
+const dispatcher = new EventDispatcher();
+dispatcher.addEventListener(Event.CHANGE, () => console.log("変更"));
+const dispatched = dispatcher.dispatchEvent(new Event(Event.CHANGE));
+console.log(dispatched); // true
+```
+
+## Event クラス
+
+`new Event(type, bubbles)` で作成します。`bubbles` のデフォルトは `false` です。
+
+### プロパティ
 
 | プロパティ | 型 | 説明 |
 |-----------|------|------|
 | `type` | String | イベントタイプ |
-| `target` | Object | イベント発行元 |
-| `currentTarget` | Object | 現在のリスナー登録先 |
+| `target` | EventDispatcher \| null | イベント発行元 |
+| `currentTarget` | EventDispatcher \| null | 現在のリスナー登録先 |
 | `eventPhase` | Number | イベントフェーズ |
 | `bubbles` | Boolean | バブリングするか |
 
-## メソッド
+`target` と `currentTarget` はイベントの作成時には `null` です。
+
+### メソッド
 
 | メソッド | 説明 |
 |----------|------|
-| `stopPropagation()` | 伝播を停止 |
-| `stopImmediatePropagation()` | 伝播を即座に停止 |
+| `stopPropagation()` | 現在のフェーズの処理を続け、次のフェーズへの伝播を停止 |
+| `stopImmediatePropagation()` | 同じフェーズの残りのリスナーも含めて伝播を即座に停止（ブロードキャストイベントには効きません） |
 
----
+## 標準イベントタイプ
 
-# イベント定数の使用
+### 表示リスト関連
 
-イベントを `addEventListener` で登録する際は、文字列リテラルではなく必ず定数を使用する。
-
-```typescript
-// NG: 文字列リテラル
-sprite.addEventListener("pointerup", handler);
-
-// OK: 定数を使用
-sprite.addEventListener(PointerEvent.POINTER_UP, handler);
-```
-
-**理由:** 定数を使用することで、タイプミスの防止、IDEによる補完・型チェック、リファクタリング時の安全性が得られる。
-
-## 全イベント定数一覧
-
-| クラス | 定数 | 文字列値 | 説明 |
-|--------|------|----------|------|
-| `PointerEvent` | `POINTER_DOWN` | `"pointerdown"` | ポインター押下 |
-| `PointerEvent` | `POINTER_UP` | `"pointerup"` | ポインター解放 |
-| `PointerEvent` | `POINTER_MOVE` | `"pointermove"` | ポインター移動 |
-| `PointerEvent` | `POINTER_OVER` | `"pointerover"` | ポインター進入 |
-| `PointerEvent` | `POINTER_OUT` | `"pointerout"` | ポインター退出 |
-| `PointerEvent` | `POINTER_LEAVE` | `"pointerleave"` | ポインター離脱 |
-| `PointerEvent` | `POINTER_CANCEL` | `"pointercancel"` | ポインターキャンセル |
-| `PointerEvent` | `DOUBLE_CLICK` | `"dblclick"` | ダブルクリック |
-| `KeyboardEvent` | `KEY_DOWN` | `"keydown"` | キー押下 |
-| `KeyboardEvent` | `KEY_UP` | `"keyup"` | キー解放 |
-| `GamepadEvent` | `GAMEPAD_CONNECTED` | `"gamepadconnected"` | ゲームパッド接続 |
-| `GamepadEvent` | `GAMEPAD_DISCONNECTED` | `"gamepaddisconnected"` | ゲームパッド切断 |
-| `GamepadEvent` | `BUTTON_DOWN` | `"gamepadbuttondown"` | ボタン押下 |
-| `GamepadEvent` | `BUTTON_UP` | `"gamepadbuttonup"` | ボタン解放 |
-| `GamepadEvent` | `AXES_MOTION` | `"gamepadaxesmotion"` | スティック変化（閾値 0.1） |
-| `FocusEvent` | `FOCUS_IN` | `"focusin"` | フォーカス取得 |
-| `FocusEvent` | `FOCUS_OUT` | `"focusout"` | フォーカス喪失 |
-| `WheelEvent` | `WHEEL` | `"wheel"` | ホイール操作 |
-| `VideoEvent` | `PLAY` | `"play"` | 再生リクエスト |
-| `VideoEvent` | `PLAYING` | `"playing"` | 再生開始 |
-| `VideoEvent` | `PAUSE` | `"pause"` | 一時停止 |
-| `VideoEvent` | `SEEK` | `"seek"` | シーク操作 |
-| `JobEvent` | `UPDATE` | `"update"` | プロパティ更新 |
-| `JobEvent` | `STOP` | `"stop"` | ジョブ停止 |
-| `Event` | `COMPLETE` | `"complete"` | 処理完了（Tween/Loader） |
-| `Event` | `ENTER_FRAME` | `"enterframe"` | 毎フレーム |
-| `Event` | `ADDED` | `"added"` | コンテナに追加 |
-| `Event` | `ADDED_TO_STAGE` | `"addedtostage"` | Stageに追加 |
-| `Event` | `REMOVED` | `"removed"` | コンテナから削除 |
-| `Event` | `REMOVED_FROM_STAGE` | `"removedfromstage"` | Stageから削除 |
-| `Event` | `IO_ERROR` | `"ioerror"` | IOエラー |
-| `Event` | `HTTP_STATUS` | `"httpstatus"` | HTTPステータス受信 |
-
-## 使用例
+| イベント | 定数 | 説明 |
+|----------|------|------|
+| `added` | `Event.ADDED` | 親コンテナに追加された |
+| `addedToStage` | `Event.ADDED_TO_STAGE` | 親コンテナごとの追加を含め、ステージに追加された |
+| `removed` | `Event.REMOVED` | 親コンテナから削除された |
+| `removedFromStage` | `Event.REMOVED_FROM_STAGE` | 親コンテナごとの削除を含め、ステージから外れた |
+| `resize` | `Event.RESIZE` | 描画領域のサイズが更新された（`stage` に発行） |
 
 ```typescript
-import { PointerEvent, KeyboardEvent, Event } from "@next2d/events";
+const { Sprite, stage } = next2d.display;
+const { Event } = next2d.events;
 
-// ポインターイベント
-button.addEventListener(PointerEvent.POINTER_DOWN, onPointerDown);
-button.addEventListener(PointerEvent.POINTER_UP,   onPointerUp);
-
-// キーボードイベント
-stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyDown);
-
-// タイムラインイベント
-movieClip.addEventListener(Event.ENTER_FRAME, onEnterFrame);
+const sprite = new Sprite();
+sprite.addEventListener(Event.ADDED_TO_STAGE, () => {
+    console.log("ステージに追加されました");
+});
+stage.addChild(sprite);
 ```
 
-## 定数がないイベント
+### タイムライン関連
 
-一部のイベント（表示リスト、タイムライン、ロード関連など）は `Event` クラスの文字列リテラルを使用する。
+| イベント | 定数 | 説明 |
+|----------|------|------|
+| `enterFrame` | `Event.ENTER_FRAME` | 毎フレーム、描画データの送信前に発行 |
+| `frameLabel` | `Event.FRAME_LABEL` | ラベルのあるフレームに到達したとき、`movieClip.currentLabels` 内の該当する `FrameLabel` に発行 |
+| `exitFrame` | `Event.EXIT_FRAME` | 描画データの送信までの1フレームの処理が終わったとき、`stage` にのみ発行 |
+
+`exitFrame` は `stage` に登録してください。MovieClipに登録しても届きません。子を `removeChild()` で外しても、`stage` の `exitFrame` リスナーは残ります。
 
 ```typescript
-import { Event } from "@next2d/events";
+const { stage } = next2d.display;
+const { Event } = next2d.events;
 
-sprite.addEventListener(Event.ADDED_TO_STAGE, onAdded);
-movieClip.addEventListener(Event.ENTER_FRAME, onFrame);
+let frames = 0;
+const countFrame = () => {
+    if (++frames === 60) {
+        console.log("60フレーム経過");
+        stage.removeEventListener(Event.EXIT_FRAME, countFrame);
+    }
+};
+stage.addEventListener(Event.EXIT_FRAME, countFrame);
 ```
 
----
+### ブロードキャストイベントと removeChild
 
-# 標準イベントタイプ
+`enterFrame`（`Event.ENTER_FRAME`）・`keydown`（`KeyboardEvent.KEY_DOWN`）・`keyup`（`KeyboardEvent.KEY_UP`）は、Player全体でリスナーを管理するブロードキャストイベントです。各リスナーはターゲットフェーズで呼ばれ、`target` と `currentTarget` はその登録先になります。
 
-## 表示リスト関連
+`removeChild` / `removeChildAt` / `removeChildren` で子を外すと、これらのイベントで `useCapture` が `false` のリスナーは、`stage` や他のオブジェクトの分もすべて外れます。外した子にリスナーがなくても同じです。
 
-| イベント | 説明 |
-|----------|------|
-| `added` | DisplayObjectContainerに追加された |
-| `addedToStage` | Stageに追加された |
-| `removed` | DisplayObjectContainerから削除された |
-| `removedFromStage` | Stageから削除された |
+`hasEventListener` と `removeAllEventListener` もPlayer全体が対象です。`removeEventListener` は登録先を問わず、関数と `useCapture` が一致した最初の登録を削除します。
 
-## タイムライン関連
+```typescript
+const { Sprite, stage } = next2d.display;
+const { Event } = next2d.events;
 
-| イベント | 説明 |
-|----------|------|
-| `enterFrame` | 各フレームで発生 |
-| `frameConstructed` | フレーム構築完了 |
-| `exitFrame` | フレーム離脱時 |
+const container = new Sprite();
+const update = () => console.log("フレーム更新");
+stage.addEventListener(Event.ENTER_FRAME, update);
+stage.hasEventListener(Event.ENTER_FRAME); // true
 
-## ロード関連
+const child = new Sprite();
+container.addChild(child);
+container.removeChild(child);
 
-| イベント | 説明 |
-|----------|------|
-| `complete` | ロード完了 |
-| `progress` | ロード進捗 |
-| `ioError` | IOエラー |
-| `httpStatus` | HTTPステータス受信 |
+stage.hasEventListener(Event.ENTER_FRAME); // false（キャプチャ登録がない場合）
+```
 
----
+子を外した後も毎フレーム処理を続けたいときは、`enterFrame` を登録し直すか、フレーム末尾でよければ `stage` の `exitFrame` を使います。ブラウザの描画タイミングに合わせるには `requestAnimationFrame` も使えます。
 
-# ポインターイベント
+```typescript
+const { Shape, stage } = next2d.display;
+const shape = new Shape();
+shape.graphics.beginFill(0x3498db).drawRect(0, 0, 24, 24).endFill();
+stage.addChild(shape);
+
+const start = performance.now();
+const tick = (time: number) => {
+    shape.x = Math.min(200, (time - start) / 10);
+    if (shape.x < 200) {
+        requestAnimationFrame(tick);
+    }
+};
+requestAnimationFrame(tick);
+```
+
+### ロード関連
+
+Loaderのイベントは `loader.contentLoaderInfo` に登録します。`loader.loaderInfo` も同じLoaderInfoを返します。
+
+| イベント | 定数 | 説明 |
+|----------|------|------|
+| `open` | `Event.OPEN` | 読み込み開始 |
+| `progress` | `ProgressEvent.PROGRESS` | 読み込みの進捗（`bytesLoaded`、`bytesTotal`） |
+| `httpStatus` | `HTTPStatusEvent.HTTP_STATUS` | HTTP応答の受信（`status`、`responseURL`、`responseHeaders`） |
+| `complete` | `Event.COMPLETE` | ロード完了 |
+| `ioError` | `IOErrorEvent.IO_ERROR` | 読み込みエラー（`text` にエラーの内容） |
+
+進捗を受け取るには、`load()` の前にリスナーを登録します。HTTPエラーでも `await` の後に処理が進むので、ステージに追加する前に `content` を確認します。`content` には前回の結果が残るので、読み込みごとに新しい `Loader` を作ってください。
+
+```typescript
+const { Loader, stage } = next2d.display;
+const { ProgressEvent } = next2d.events;
+const { URLRequest } = next2d.net;
+
+const loader = new Loader();
+const onProgress = (event: InstanceType<typeof ProgressEvent>) => {
+    if (event.bytesTotal > 0) {
+        const percent = Math.floor(event.bytesLoaded / event.bytesTotal * 100);
+        console.log(`${percent}% ロード完了`);
+    }
+};
+loader.contentLoaderInfo.addEventListener(ProgressEvent.PROGRESS, onProgress);
+
+await loader.load(new URLRequest("animation.json"));
+const content = loader.content;
+if (content) {
+    stage.addChild(content);
+}
+```
+
+`loadJSON()` で手元のデータを読み込む場合、通信に伴う `open`、`progress`、`httpStatus` は発行されません。
+
+## ポインターイベント
 
 PointerEventはマウス、ペン、タッチなどのポインターデバイスの操作を統一的に処理します。
 
 | イベント | 定数 | 説明 |
 |----------|------|------|
-| `pointerDown` | `PointerEvent.POINTER_DOWN` | ボタンの押下開始 |
-| `pointerUp` | `PointerEvent.POINTER_UP` | ボタンの解放 |
-| `pointerMove` | `PointerEvent.POINTER_MOVE` | ポインター座標の変化 |
-| `pointerOver` | `PointerEvent.POINTER_OVER` | ポインターがヒットテスト境界に入った |
-| `pointerOut` | `PointerEvent.POINTER_OUT` | ポインターがヒットテスト境界を出た |
-| `pointerLeave` | `PointerEvent.POINTER_LEAVE` | ポインターが要素領域を離れた |
-| `pointerCancel` | `PointerEvent.POINTER_CANCEL` | ポインター操作がキャンセルされた |
-| `doubleClick` | `PointerEvent.DOUBLE_CLICK` | ダブルクリック/タップが発生 |
+| `pointerdown` | `PointerEvent.POINTER_DOWN` | ボタンの押下開始 |
+| `pointerup` | `PointerEvent.POINTER_UP` | ボタンの解放 |
+| `pointermove` | `PointerEvent.POINTER_MOVE` | ポインター座標の変化 |
+| `pointerover` | `PointerEvent.POINTER_OVER` | ポインターがヒットテスト境界に入った |
+| `pointerout` | `PointerEvent.POINTER_OUT` | ポインターがヒットテスト境界を出た |
+| `pointerleave` | `PointerEvent.POINTER_LEAVE` | Canvasから離れたとき、直前にポインターが重なっていた対象に発行 |
+| `pointercancel` | `PointerEvent.POINTER_CANCEL` | キャンセル用の定数。キャンセル時にPlayerが発行するイベントは `pointerup` です |
+| `dblclick` | `PointerEvent.DOUBLE_CLICK` | Canvas上で300ミリ秒以内に2回押すと、2回目は `pointerdown` の代わりに `dblclick` を発行 |
+
+座標は、表示オブジェクト内なら `mouseX`、`mouseY`、ステージ上なら `stage.pointer.x`、`stage.pointer.y` で取得できます。
+
+PointerEventからは、ポインターの識別子（`pointerId`）、種類（`pointerType`）、筆圧（`pressure`）、ボタンの状態（`button`、`buttons`）、ブラウザ上の座標（`clientX`、`clientY`）などを取得できます。対応するブラウザのイベントがない場合、これらの値は `undefined` です。
 
 ```typescript
+const { Sprite, Shape, stage } = next2d.display;
 const { PointerEvent } = next2d.events;
 
-sprite.addEventListener(PointerEvent.POINTER_DOWN, (event) => {
-    console.log("ポインターダウン:", event.localX, event.localY);
+const sprite = new Sprite();
+const shape = new Shape();
+shape.graphics.beginFill(0x3498db).drawRect(0, 0, 160, 100).endFill();
+sprite.addChild(shape);
+sprite.x = 50;
+stage.addChild(sprite);
+
+sprite.addEventListener(PointerEvent.POINTER_DOWN, () => {
+    console.log("ローカル座標", sprite.mouseX, sprite.mouseY);
 });
 
-sprite.addEventListener(PointerEvent.POINTER_MOVE, (event) => {
-    console.log("ポインター移動:", event.stageX, event.stageY);
+sprite.addEventListener(PointerEvent.POINTER_MOVE, () => {
+    console.log("ステージ座標", stage.pointer.x, stage.pointer.y);
+});
+
+sprite.addEventListener(PointerEvent.DOUBLE_CLICK, () => {
+    console.log("ダブルクリック");
 });
 ```
 
----
-
-# キーボードイベント
+## キーボードイベント
 
 | イベント | 定数 | 説明 |
 |----------|------|------|
-| `keyDown` | `KeyboardEvent.KEY_DOWN` | キー押下 |
-| `keyUp` | `KeyboardEvent.KEY_UP` | キー解放 |
+| `keydown` | `KeyboardEvent.KEY_DOWN` | キー押下 |
+| `keyup` | `KeyboardEvent.KEY_UP` | キー解放 |
+
+`removeChild` 時のリスナーの扱いは「[ブロードキャストイベントと removeChild](player-events.md#ブロードキャストイベントと-removechild)」を参照してください。
+
+> `next2d.events` の `KeyboardEvent` は、Player 3.40.0 より後のバージョンで使えます。
 
 ```typescript
+const { Shape, stage } = next2d.display;
 const { KeyboardEvent } = next2d.events;
+
+const player = stage.addChild(new Shape());
+player.graphics.beginFill(0x3498db).drawRect(0, 0, 32, 32).endFill();
+player.x = 100;
 
 stage.addEventListener(KeyboardEvent.KEY_DOWN, (event) => {
     console.log("キーコード:", event.keyCode);
+
     switch (event.keyCode) {
-        case 37: player.x -= 10; break;  // 左矢印
-        case 39: player.x += 10; break;  // 右矢印
+        case 37: // 左矢印
+            player.x -= 10;
+            break;
+        case 39: // 右矢印
+            player.x += 10;
+            break;
     }
 });
 ```
 
-### KeyboardEvent の互換性確認
-
-`KeyboardEvent` に `keyCode` などのキー固有プロパティが型定義されていない Player バージョンがある。キー値を使う実装では、先に対象バージョンで型検査と実行確認をすること。利用できない場合は、`View` がブラウザの `window` の `keydown` を購読して操作を ViewModel の意味的なメソッドへ渡し、`onExit` で必ず解除する。描画更新には引き続き `stage` の `Event.ENTER_FRAME` を使う。
-
----
-
-# ゲームパッドイベント
+## ゲームパッドイベント
 
 Web Gamepad APIを通じてゲームコントローラーの入力を処理します。すべてのゲームパッドイベントは `stage` に対して発行されます。
 
@@ -254,7 +339,7 @@ Web Gamepad APIを通じてゲームコントローラーの入力を処理し�
 | `gamepadbuttonup` | `GamepadEvent.BUTTON_UP` | ボタンが離された |
 | `gamepadaxesmotion` | `GamepadEvent.AXES_MOTION` | スティック（軸）が変化した（閾値 0.1） |
 
-## GamepadEvent プロパティ
+### GamepadEvent プロパティ
 
 | プロパティ | 型 | 説明 |
 |-----------|------|------|
@@ -265,106 +350,180 @@ Web Gamepad APIを通じてゲームコントローラーの入力を処理し�
 | `axisValue` | number \| undefined | 軸の値 -1.0〜1.0（AXES_MOTION 時） |
 
 ```typescript
+const { stage } = next2d.display;
 const { GamepadEvent } = next2d.events;
+type PadEvent = InstanceType<typeof GamepadEvent>;
 
 // 接続・切断
-stage.addEventListener(GamepadEvent.GAMEPAD_CONNECTED, (event) => {
+stage.addEventListener(GamepadEvent.GAMEPAD_CONNECTED, (event: PadEvent) => {
     console.log(`ゲームパッド ${event.gamepadIndex} が接続されました`);
 });
 
-stage.addEventListener(GamepadEvent.GAMEPAD_DISCONNECTED, (event) => {
+stage.addEventListener(GamepadEvent.GAMEPAD_DISCONNECTED, (event: PadEvent) => {
     console.log(`ゲームパッド ${event.gamepadIndex} が切断されました`);
 });
 
 // ボタン操作
-stage.addEventListener(GamepadEvent.BUTTON_DOWN, (event) => {
+stage.addEventListener(GamepadEvent.BUTTON_DOWN, (event: PadEvent) => {
     console.log(`ボタン ${event.buttonIndex} 押下 (value: ${event.buttonValue})`);
 });
 
-stage.addEventListener(GamepadEvent.BUTTON_UP, (event) => {
+stage.addEventListener(GamepadEvent.BUTTON_UP, (event: PadEvent) => {
     console.log(`ボタン ${event.buttonIndex} 解放`);
 });
 
 // スティック操作
-stage.addEventListener(GamepadEvent.AXES_MOTION, (event) => {
+stage.addEventListener(GamepadEvent.AXES_MOTION, (event: PadEvent) => {
     console.log(`軸 ${event.axisIndex}: ${event.axisValue}`);
 });
 ```
 
----
-
-# フォーカスイベント
+## フォーカスイベント
 
 | イベント | 定数 | 説明 |
 |----------|------|------|
-| `focusIn` | `FocusEvent.FOCUS_IN` | フォーカスを受け取った |
-| `focusOut` | `FocusEvent.FOCUS_OUT` | フォーカスを失った |
+| `focusin` | `FocusEvent.FOCUS_IN` | フォーカスを受け取った |
+| `focusout` | `FocusEvent.FOCUS_OUT` | フォーカスを失った |
 
----
+```typescript
+const { stage } = next2d.display;
+const { TextField } = next2d.text;
+const { FocusEvent } = next2d.events;
 
-# ホイールイベント
+const textField = new TextField();
+textField.type = "input";
+textField.border = true;
+textField.height = 30;
+textField.addEventListener(FocusEvent.FOCUS_IN, () => {
+    console.log("フォーカスを受け取りました");
+});
+stage.addChild(textField);
+```
+
+## ホイールイベント
 
 | イベント | 定数 | 説明 |
 |----------|------|------|
 | `wheel` | `WheelEvent.WHEEL` | マウスホイールが回転した |
 
----
+> `next2d.events` の `WheelEvent` は、Player 3.40.0 より後のバージョンで使えます。
 
-# ビデオイベント
+```typescript
+const { stage } = next2d.display;
+const { WheelEvent } = next2d.events;
+
+stage.addEventListener(WheelEvent.WHEEL, (event) => {
+    console.log("ホイール回転");
+});
+```
+
+## ビデオイベント
 
 | イベント | 定数 | 説明 |
 |----------|------|------|
 | `play` | `VideoEvent.PLAY` | 再生がリクエストされた |
 | `playing` | `VideoEvent.PLAYING` | 再生が開始された |
 | `pause` | `VideoEvent.PAUSE` | 一時停止された |
-| `seek` | `VideoEvent.SEEK` | シーク操作 |
+| `seek` | `VideoEvent.SEEK` | `seek()` で再生位置を指定した直後 |
+| `ended` | `VideoEvent.ENDED` | 動画の再生が終了した（ループ中も毎回発行） |
 
----
+読み込みの進捗と完了については「[Video](player-video.md)」を参照してください。
 
-# ジョブイベント
+## ジョブイベント
 
-Tweenアニメーション用のイベントです。
+[Tween](player-tween.md) のアニメーションでは、`Tween.add()` が返すJobに登録します。
 
 | イベント | 定数 | 説明 |
 |----------|------|------|
-| `update` | `JobEvent.UPDATE` | プロパティが更新された |
-| `stop` | `JobEvent.STOP` | ジョブが停止した |
+| `jobupdate` | `JobEvent.UPDATE` | プロパティが更新された |
+| `jobstop` | `JobEvent.STOP` | `stop()` が呼ばれた |
+| `complete` | `JobEvent.COMPLETE` | ジョブが完了した |
 
----
+## カスタムイベント
 
-# カスタムイベント
+`dispatchEvent()` の呼び出し前にリスナーを登録します。
 
 ```typescript
+const { Event, EventDispatcher } = next2d.events;
+
+const GAME_OVER = "gameOver";
+const gameManager = new EventDispatcher();
+gameManager.addEventListener(GAME_OVER, () => {
+    console.log("ゲームオーバー");
+});
+
+gameManager.dispatchEvent(new Event(GAME_OVER));
+```
+
+## イベントの伝播
+
+表示リスト上の通常のイベントは、次の順に処理されます。
+
+1. **キャプチャフェーズ**（`eventPhase = 1`）では、ルートから発行元の親まで、`useCapture` が `true` のリスナーを呼び出します。
+2. **ターゲットフェーズ**（`eventPhase = 2`）では、発行元の `useCapture` が `false` のリスナーだけを呼び出します。
+3. **バブリングフェーズ**（`eventPhase = 3`）では、発行元の親からルートまで、`useCapture` が `false` のリスナーを呼び出します。`bubbles` が `true` の場合に限ります。
+
+```typescript
+const { Sprite } = next2d.display;
 const { Event } = next2d.events;
 
-// カスタムイベントの定義
-const customEvent = new Event("gameOver", true, true);
+const container = new Sprite();
+const child = new Sprite();
+container.addChild(child);
 
-// イベントの発行
-gameManager.dispatchEvent(customEvent);
+const HIT = "hit";
+container.addEventListener(HIT, () => console.log("1. キャプチャ"), true);
+child.addEventListener(HIT, () => console.log("2. ターゲット"));
+container.addEventListener(HIT, () => console.log("3. バブリング"));
 
-// イベントのリッスン
-gameManager.addEventListener("gameOver", (event) => {
-    showGameOverScreen();
-});
+child.dispatchEvent(new Event(HIT, true));
 ```
+
+## 関連項目
+
+- [DisplayObject](player-display-object.md)
+- [MovieClip](player-movie-clip.md)
 
 ---
 
-# イベントの伝播
+# スキル補足
 
-イベントは3つのフェーズで伝播します：
+## イベント定数の使用
 
-1. **キャプチャフェーズ**: rootからtargetへ（eventPhase = 1）
-2. **ターゲットフェーズ**: targetで処理（eventPhase = 2）
-3. **バブリングフェーズ**: targetからrootへ（eventPhase = 3）
+`addEventListener` には文字列リテラルではなく必ず定数を渡す。例えばTweenの更新は `"jobupdate"`、フレーム更新は `"enterFrame"` で、クラス名や定数名から文字列を推測すると間違えやすい。
 
 ```typescript
-const { PointerEvent } = next2d.events;
+// NG: 文字列リテラル
+sprite.addEventListener("pointerup", handler);
 
-// キャプチャフェーズで処理
-parent.addEventListener(PointerEvent.POINTER_DOWN, handler, true);
-
-// バブリングフェーズで処理（デフォルト）
-child.addEventListener(PointerEvent.POINTER_DOWN, handler, false);
+// OK: 定数を使用
+sprite.addEventListener(PointerEvent.POINTER_UP, handler);
 ```
+
+## 全イベント定数一覧
+
+| クラス | 定数 = 文字列値 |
+|--------|------|
+| `PointerEvent` | `DOUBLE_CLICK` = `"dblclick"`、`POINTER_DOWN` = `"pointerdown"`、`POINTER_LEAVE` = `"pointerleave"`、`POINTER_MOVE` = `"pointermove"`、`POINTER_OUT` = `"pointerout"`、`POINTER_OVER` = `"pointerover"`、`POINTER_UP` = `"pointerup"`、`POINTER_CANCEL` = `"pointercancel"` |
+| `KeyboardEvent` | `KEY_DOWN` = `"keydown"`、`KEY_UP` = `"keyup"` |
+| `WheelEvent` | `WHEEL` = `"wheel"` |
+| `FocusEvent` | `FOCUS_IN` = `"focusin"`、`FOCUS_OUT` = `"focusout"` |
+| `GamepadEvent` | `GAMEPAD_CONNECTED` = `"gamepadconnected"`、`GAMEPAD_DISCONNECTED` = `"gamepaddisconnected"`、`BUTTON_DOWN` = `"gamepadbuttondown"`、`BUTTON_UP` = `"gamepadbuttonup"`、`AXES_MOTION` = `"gamepadaxesmotion"` |
+| `Event` | `ADDED` = `"added"`、`ADDED_TO_STAGE` = `"addedToStage"`、`CHANGE` = `"change"`、`COMPLETE` = `"complete"`、`ENDED` = `"ended"`、`EXIT_FRAME` = `"exitFrame"`、`ENTER_FRAME` = `"enterFrame"`、`FRAME_LABEL` = `"frameLabel"`、`INPUT` = `"input"`、`OPEN` = `"open"`、`REMOVED` = `"removed"`、`REMOVED_FROM_STAGE` = `"removedFromStage"`、`RESIZE` = `"resize"`、`SCROLL` = `"scroll"` |
+| `ProgressEvent` | `PROGRESS` = `"progress"` |
+| `IOErrorEvent` | `IO_ERROR` = `"ioError"` |
+| `HTTPStatusEvent` | `HTTP_STATUS` = `"httpStatus"` |
+| `VideoEvent` | `PLAY` = `"play"`、`PLAYING` = `"playing"`、`PAUSE` = `"pause"`、`SEEK` = `"seek"` |
+| `JobEvent` | `UPDATE` = `"jobupdate"`、`STOP` = `"jobstop"` |
+
+表のほかに、各クラスは `Event` の定数を継承する。Tweenの完了は `JobEvent.COMPLETE`、動画の終了は `VideoEvent.ENDED` と書ける。
+
+`IO_ERROR` は `IOErrorEvent`、`HTTP_STATUS` は `HTTPStatusEvent` の定数で、`Event` には無い。
+
+`next2d.events` から取り出せるのは `Event`、`EventDispatcher`、`EventPhase`、`FocusEvent`、`GamepadEvent`、`HTTPStatusEvent`、`IOErrorEvent`、`PointerEvent`、`JobEvent`、`ProgressEvent`、`VideoEvent`。
+
+## KeyboardEvent / WheelEvent の注意
+
+Player 3.40.0 時点では `KeyboardEvent` と `WheelEvent` は `next2d.events` に含まれない。定数は `import { KeyboardEvent, WheelEvent } from "@next2d/events"` で取り込む。
+
+同じく 3.40.0 時点では、リスナーで受け取ったイベントの `keyCode`、`key`、`deltaY` などを読むと `ReferenceError` になる（`FocusEvent` の固有プロパティも同様）。キー値を使う実装では、対象バージョンで実行確認をすること。使えない場合は、`View` がブラウザの `window` の `keydown` を購読して操作を ViewModel の意味的なメソッドへ渡し、`onExit` で必ず解除する。描画更新には引き続き `stage` の `Event.ENTER_FRAME` を使う。

@@ -1066,46 +1066,48 @@ export class ButtonAtom extends Sprite {
 }
 ```
 
-### パターン1: 通常ボタン (PointerEvent.POINTER_UP で再有効化)
+### パターン1: 通常ボタン (stage の PointerEvent.POINTER_UP で再有効化)
 
-ボタン押下時に `disable()` し、`POINTER_UP` のタイミングで `enable()` を呼ぶ。
+ボタン押下時に `disable()` し、`stage` の `POINTER_UP` で `enable()` を呼ぶ。`disable()` 中のボタンには `POINTER_UP` が届かないので、ボタン自身には登録しない。
 
 ```typescript
 import { ButtonAtom } from "../atom/ButtonAtom";
+import { stage } from "@next2d/display";
 import { PointerEvent } from "@next2d/events";
 
 export class YourBtnMolecule extends ButtonAtom {
     onPointerDown(): void {
         this.disable(); // 押下時に無効化して連打防止
-        // ... 処理
-    }
 
-    onPointerUp(): void {
+        const onUp = (): void => {
+            stage.removeEventListener(PointerEvent.POINTER_UP, onUp);
+            this.enable(); // 離したときに再有効化
+        };
+        stage.addEventListener(PointerEvent.POINTER_UP, onUp);
+
         // ... 処理
-        this.enable(); // POINTER_UP 時に再有効化
     }
 }
 
 // View でのイベント登録例
 btn.addEventListener(PointerEvent.POINTER_DOWN, () => btn.onPointerDown());
-btn.addEventListener(PointerEvent.POINTER_UP,   () => btn.onPointerUp());
 ```
 
 ### パターン2: Tween アニメーションあり (Job の COMPLETE イベントで再有効化)
 
-アニメーション完了まで操作不可にする場合は、`Job` の `Event.COMPLETE` で `enable()` を呼ぶ。
+アニメーション完了まで操作不可にする場合は、`Job` の `JobEvent.COMPLETE` で `enable()` を呼ぶ。
 
 ```typescript
 import { ButtonAtom } from "../atom/ButtonAtom";
 import { Tween, Easing, type Job } from "@next2d/ui";
-import { Event } from "@next2d/events";
+import { JobEvent } from "@next2d/events";
 
 export class YourBtnMolecule extends ButtonAtom {
     onPointerUp(): Promise<void> {
         this.disable(); // アニメーション開始前に無効化
         return new Promise<void>((resolve) => {
             new YourBtnPointerUpAnimation(this, resolve).start();
-            // アニメーション側の Job.COMPLETE で enable() を呼ぶ
+            // アニメーション側の JobEvent.COMPLETE で enable() を呼ぶ
         });
     }
 }
@@ -1118,10 +1120,10 @@ export class YourBtnPointerUpAnimation {
         this._job = Tween.add(sprite,
             { "scaleX": 1.0, "scaleY": 1.0 },
             { "scaleX": 0.9, "scaleY": 0.9 },
-            0.2, 0, Easing.outQuad
+            0, 0.2, Easing.outQuad
         );
 
-        this._job.addEventListener(Event.COMPLETE, () => {
+        this._job.addEventListener(JobEvent.COMPLETE, () => {
             (sprite as unknown as ButtonAtom).enable(); // アニメーション完了時に有効化
             if (callback) callback();
         });
@@ -1145,7 +1147,7 @@ export class NormalPlayBtnMolecule extends ButtonAtom {
         return new Promise<void>((resolve) => {
             // アニメーション完了時に resolve → 呼び出し側でチェーン処理
             new HomeNormalPlayBtnPointerUpAnimation(this, resolve).start();
-            // Animation の Job.COMPLETE 内で enable() を呼ぶ
+            // Animation の JobEvent.COMPLETE 内で enable() を呼ぶ
         });
     }
 }
@@ -1155,8 +1157,8 @@ export class NormalPlayBtnMolecule extends ButtonAtom {
 
 | ケース | `enable()` のタイミング |
 |--------|----------------------|
-| 通常ボタン（アニメーションなし） | `PointerEvent.POINTER_UP` |
-| Tween アニメーションあり | `Job` の `Event.COMPLETE` |
+| 通常ボタン（アニメーションなし） | `stage` の `PointerEvent.POINTER_UP` |
+| Tween アニメーションあり | `Job` の `JobEvent.COMPLETE` |
 | 非同期処理後に有効化したい | `Promise` の `resolve` 後または `await` 後 |
 
 ### Anti-Patterns
@@ -1178,7 +1180,7 @@ onPointerUp(): void {
 // OK: Job の COMPLETE イベント内で enable()
 constructor(sprite: Sprite) {
     this._job = Tween.add(sprite, { alpha: 0 }, { alpha: 1 }, 0.3);
-    this._job.addEventListener(Event.COMPLETE, () => {
+    this._job.addEventListener(JobEvent.COMPLETE, () => {
         (sprite as unknown as ButtonAtom).enable(); // OK
     });
 }

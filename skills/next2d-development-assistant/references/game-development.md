@@ -6,8 +6,8 @@
 
 1. `model/domain/` に Next2D非依存のゲームエンジンを置く。状態取得はボール・配列要素まで防御コピーする。
 2. ゲームエンジンは表示座標、時間単位（`elapsedMs` など）、乱数の注入可否を公開APIで明示する。得点、ライフ、勝敗、resetをVitestで先に固定する。
-3. ViewModelはゲーム操作と更新時刻を管理し、Viewは描画と入力の購読・解除だけを担う。`Event.ENTER_FRAME` は `onEnter` で登録し `onExit` で解除する。Player は非バブリングのイベントをグローバル `stage` に dispatch するため、ゲームループは `stage.addEventListener(Event.ENTER_FRAME, listener)` を使う（View自身には登録しない）。
-4. 画面は `Shape` で盤面・ゲーム要素を描き、HUDは別コンポーネントにする。ゲーム側が外部APIを必要としないなら、対象routeの`requests`を空配列にする。
+3. ViewModelはゲーム操作と更新時刻を管理し、Viewは描画と入力の購読・解除だけを担う。`Event.ENTER_FRAME` は `onEnter` で登録し `onExit` で解除する。`enterFrame` はPlayer全体に配信されるので、登録と解除の場所をそろえるため、ゲームループは `stage.addEventListener(Event.ENTER_FRAME, listener)` を使う（View自身には登録しない）。`removeChild` / `removeChildAt` / `removeChildren` を呼ぶと、`stage` に登録した `enterFrame`・`keydown`・`keyup` のリスナー（`useCapture` が `false` のもの）もPlayer全体で外れる。ゲーム中に子を外す場合は、外した後に登録し直すか、外れない `stage` の `Event.EXIT_FRAME` を使う。
+4. 画面は `Shape` で盤面・ゲーム要素を描き、HUDは別コンポーネントにする。弾・パーティクル・タイルのように同じ見た目を数百以上並べる場合は `ShapeBatch` を使う（[player-shape-batch.md](player-shape-batch.md)）。ゲーム側が外部APIを必要としないなら、対象routeの`requests`を空配列にする。
 
 ## LocalLLM への委譲
 
