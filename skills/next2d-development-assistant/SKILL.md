@@ -3,9 +3,9 @@ name: next2d-development-assistant
 description: >
   Next2D Player/Framework 開発支援。MVVM+CleanArch+AtomicDesign、WebGL/WebGPU API活用。
 
-  Use when: DisplayObject API、MVVM(View/VM/UseCase/Repository)、routing/config/stage設定、AtomicDesign、AnimationTool、マルチプラットフォームビルド、ButtonAtom連打防止、stopIndexタイプライター、namespaceクラス判定、Sprite中心点・アニメーション基点、Shapeキャッシュ・cacheAsBitmap最適化
+  Use when: DisplayObject API、MVVM(View/VM/UseCase/Repository)、routing/config/stage設定、AtomicDesign、AnimationTool、マルチプラットフォームビルド、ButtonAtom連打防止、stopIndexタイプライター、namespaceクラス判定、Sprite中心点・アニメーション基点、Shapeキャッシュ・cacheAsBitmap最適化、ShapeBatchによる大量描画
 
-  Trigger keywords: Next2D, next2d, @next2d/player, @next2d/framework, gotoView, routing.json, stage.json, config.json, scaleMode, align, ButtonAtom, 連打防止, stopIndex, タイプライター, テキストアニメーション, イベント, PointerEvent, KeyboardEvent, GamepadEvent, addEventListener, イベント定数, ゲームパッド, gamepad, コントローラー, ボタン入力, スティック, 軸入力, namespace, constructor.name, クラス判定, instanceof, minify, beginBitmapFill, ビットマップ塗りつぶし, 画像タイル, Shapeキャッシュ, graphicsキャッシュ, パスキャッシュ, cacheAsBitmap, 描画負荷, GPU負荷, 描画最適化, Sprite中心点, 0,0中心, 回転基点, スケール基点, アニメーション基点
+  Trigger keywords: Next2D, next2d, @next2d/player, @next2d/framework, gotoView, routing.json, stage.json, config.json, scaleMode, align, ButtonAtom, 連打防止, stopIndex, タイプライター, テキストアニメーション, イベント, PointerEvent, KeyboardEvent, GamepadEvent, addEventListener, イベント定数, ゲームパッド, gamepad, コントローラー, ボタン入力, スティック, 軸入力, namespace, constructor.name, クラス判定, instanceof, minify, beginBitmapFill, ビットマップ塗りつぶし, 画像タイル, Shapeキャッシュ, graphicsキャッシュ, パスキャッシュ, cacheAsBitmap, ShapeBatch, 大量描画, パーティクル, 弾幕, 描画負荷, GPU負荷, 描画最適化, Sprite中心点, 0,0中心, 回転基点, スケール基点, アニメーション基点
 ---
 
 # Next2D Development Assistant
@@ -94,6 +94,8 @@ ViewModel 生成 → ViewModel.initialize() → View 生成 (VM注入) → View.
 - **Interface:** `I` プレフィックス。必要最小限のプロパティのみ
 - **stage.json:** 設定できるのは `width` / `height` / `fps` / `options`（`fullScreen` / `tagId` / `bgColor`）のみ。`scaleMode`・`align`・`quality`・`wmode` 等の Flash 由来オプションは無効（Next2D は Flash Player の派生でなく、ホワイトリスト外のキーはサイレントに無視される）。画面いっぱい表示は `options.fullScreen: true`。詳細は `references/framework-specs.md` の「stage.json」を参照
 - **クラス判定:** `constructor.name` は minify でクラス名が変わるため禁止。`displayObject.namespace`（インスタンス）または `Stage.namespace`（static）の文字列比較で判定する。詳細は `references/player-display-object.md` の「クラス判定（namespace）」を参照
+- **cacheAsBitmap:** 等倍の `new Matrix()` を使う。Matrix の倍率は画質だけでなく表示サイズにもかかる。Sprite / MovieClip では `filters` と併用できない
+- **removeChild とリスナー:** 子を外すと、`enterFrame`・`keydown`・`keyup` のリスナー（`useCapture` が `false` のもの）が `stage` の分も含めてPlayer全体で外れる。詳細は `references/player-events.md` を参照
 - **動作検証:** 画面遷移や UI 挙動の変更後は、`npx playwright` によるE2E動作確認を推奨（例: `npx playwright test`）
 - **CSP設定:** `default-src 'self' data: blob:` / `worker-src 'self' blob: data:` / `style-src 'self' 'unsafe-inline'` が必須。`frame-ancestors 'none'` は追加禁止
 
@@ -109,13 +111,14 @@ DisplayObject (基底クラス)
 │   │       └── MovieClip    ← addChild() 可能、タイムラインアニメーション
 │   └── TextField            ← addChild() 不可、テキスト表示/入力
 ├── Shape                    ← addChild() 不可、軽量ベクター描画専用
+├── ShapeBatch               ← addChild() 不可、同じ図形・画像の大量描画専用
 └── Video                    ← addChild() 不可、動画再生専用
 ```
 
 **重要な型制約:**
 - `Shape` は `DisplayObjectContainer` を継承しない → `addChild()` 不可、子オブジェクト管理不可
 - `Shape` と `Sprite` は直接キャスト不可（`Conversion of type 'Shape' to type 'Sprite'` エラー）→ `as unknown as Sprite` の二段階アサーションが必要
-- `hitArea` プロパティの型は `Sprite | null` → `Shape` を `hitArea` に渡す場合は型アサーション必須
+- `hitArea` に使えるのは `Sprite` だけ。`Shape` を型アサーションで渡しても、当たり判定は働かない → `const area = new Sprite(); area.addChild(shape); button.hitArea = area;` のように `Sprite` に入れて渡す（`button` 自身にも子が必要）
 
 ## Build Commands
 
@@ -152,6 +155,7 @@ MCP を利用する場合は `next2d://specs`（索引）を読み、URI を1つ
 - **[player-sprite.md](references/player-sprite.md)** - Sprite
 - **[player-movie-clip.md](references/player-movie-clip.md)** - MovieClip
 - **[player-shape.md](references/player-shape.md)** - Shape
+- **[player-shape-batch.md](references/player-shape-batch.md)** - ShapeBatch（同じ図形・画像の大量描画）
 - **[player-text-field.md](references/player-text-field.md)** - TextField
 - **[player-video.md](references/player-video.md)** - Video
 - **[player-sound.md](references/player-sound.md)** - Sound
