@@ -17,7 +17,7 @@
 - **書式**: `setTextFormat()` と `textColor` は無い。`defaultTextFormat` は複製を返すので、変更したら再代入する
 - **パスワード入力**: `displayAsPassword` は無い
 - **効果音を同時に複数回鳴らす**: `sound.clone()` してから再生
-- **BGM ループ**: `new Sound({ mode: "stream" })` で作り、`loopCount = 9999`（実質無限ループ。0 でループなし）。Player 3.40.0 時点の buffer モード（既定）では `loopCount` を指定しても繰り返されない
+- **BGM ループ**: `new Sound({ mode: "stream" })` で作り、`loopCount = 9999`（実質無限ループ。0 でループなし）
 - **音量**: 再生中に `SoundMixer.volume` を変えると、個別の音量も上書きされる。BGM と効果音の比率は自分で保存しておき、設定し直す
-- **Video**: 準備完了は `Event.COMPLETE`、終了は `VideoEvent.ENDED`、一時停止は `VideoEvent.PAUSE` で受け取る。Player 3.40.0 時点では、`VideoEvent.PLAY` は再生中に何度も届き、`PLAYING` は届かない
+- **Video**: 準備完了は `Event.COMPLETE`、終了は `VideoEvent.ENDED`、一時停止は `VideoEvent.PAUSE` で受け取る。`VideoEvent.PLAY` と `PLAYING` は再生のたびに 1 回ずつ届くので、毎フレームの処理には `Event.ENTER_FRAME` を使う
 - **Video の位置とサイズ**: `duration` / `currentTime` は秒。位置の移動は `seek()` を使う（`currentTime` への代入では動かない）。表示サイズは `Event.COMPLETE` の後に `width` / `height` で決める。addChild 不可
