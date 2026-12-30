@@ -301,8 +301,6 @@ sprite.addEventListener(PointerEvent.DOUBLE_CLICK, () => {
 
 `removeChild` 時のリスナーの扱いは「[ブロードキャストイベントと removeChild](player-events.md#ブロードキャストイベントと-removechild)」を参照してください。
 
-> `next2d.events` の `KeyboardEvent` は、Player 3.40.0 より後のバージョンで使えます。
-
 ```typescript
 const { Shape, stage } = next2d.display;
 const { KeyboardEvent } = next2d.events;
@@ -405,8 +403,6 @@ stage.addChild(textField);
 | イベント | 定数 | 説明 |
 |----------|------|------|
 | `wheel` | `WheelEvent.WHEEL` | マウスホイールが回転した |
-
-> `next2d.events` の `WheelEvent` は、Player 3.40.0 より後のバージョンで使えます。
 
 ```typescript
 const { stage } = next2d.display;
@@ -520,10 +516,4 @@ sprite.addEventListener(PointerEvent.POINTER_UP, handler);
 
 `IO_ERROR` は `IOErrorEvent`、`HTTP_STATUS` は `HTTPStatusEvent` の定数で、`Event` には無い。
 
-`next2d.events` から取り出せるのは `Event`、`EventDispatcher`、`EventPhase`、`FocusEvent`、`GamepadEvent`、`HTTPStatusEvent`、`IOErrorEvent`、`PointerEvent`、`JobEvent`、`ProgressEvent`、`VideoEvent`。
-
-## KeyboardEvent / WheelEvent の注意
-
-Player 3.40.0 時点では `KeyboardEvent` と `WheelEvent` は `next2d.events` に含まれない。定数は `import { KeyboardEvent, WheelEvent } from "@next2d/events"` で取り込む。
-
-同じく 3.40.0 時点では、リスナーで受け取ったイベントの `keyCode`、`key`、`deltaY` などを読むと `ReferenceError` になる（`FocusEvent` の固有プロパティも同様）。キー値を使う実装では、対象バージョンで実行確認をすること。使えない場合は、`View` がブラウザの `window` の `keydown` を購読して操作を ViewModel の意味的なメソッドへ渡し、`onExit` で必ず解除する。描画更新には引き続き `stage` の `Event.ENTER_FRAME` を使う。
+`next2d.events` から取り出せるのは `Event`、`EventDispatcher`、`EventPhase`、`FocusEvent`、`GamepadEvent`、`HTTPStatusEvent`、`IOErrorEvent`、`PointerEvent`、`KeyboardEvent`、`WheelEvent`、`JobEvent`、`ProgressEvent`、`VideoEvent`。
